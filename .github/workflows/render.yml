@@ -1,0 +1,52 @@
+name: Render Video 60fps
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Pilih versi yang dirender"
+        required: true
+        default: "shorts"
+        type: choice
+        options:
+          - shorts
+          - tiktok
+          - both
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Ekstrak dan pasang dependensi
+        run: |
+          unzip -oq ep01_kaleng_biskuit_kit.zip
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64
+          npm install
+          npx remotion browser ensure
+          mkdir -p out
+
+      - name: Render YouTube Shorts (60 fps)
+        if: inputs.target == 'shorts' || inputs.target == 'both'
+        run: |
+          npx remotion render shorts/kaleng_biskuit/index.ts KalengBiskuitShorts out/ep01_shorts_silent.mp4 --crf=16 --gl=swangle --concurrency=4 --timeout=120000
+          ffmpeg -y -i out/ep01_shorts_silent.mp4 -i public/audio/mix_shorts_id.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest out/ep01_shorts_60fps.mp4
+
+      - name: Render TikTok (60 fps)
+        if: inputs.target == 'tiktok' || inputs.target == 'both'
+        run: |
+          npx remotion render shorts/kaleng_biskuit/index.ts KalengBiskuitTikTok out/ep01_tiktok_silent.mp4 --crf=16 --gl=swangle --concurrency=4 --timeout=120000
+          ffmpeg -y -i out/ep01_tiktok_silent.mp4 -i public/audio/mix_tiktok_id.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest out/ep01_tiktok_60fps.mp4
+
+      - name: Simpan hasil MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-video-ep01
+          path: out/*_60fps.mp4
